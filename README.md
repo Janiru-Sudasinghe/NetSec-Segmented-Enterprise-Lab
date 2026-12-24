@@ -222,7 +222,7 @@ This is an isolated lab for learning, on systems I control. Screenshots are mask
 - [MITRE ATT&CK mitigations](https://attack.mitre.org/mitigations/enterprise/)
 
 ## Author
-Janiru Sudasinghe · [GitHub](https://github.com/Janiru-Sudasinghe)
+**Janiru Sudasinghe**: [GitHub](https://github.com/Janiru-Sudasinghe) · [LinkedIn](https://www.linkedin.com/in/janiru-sudasinghe/)
 
 ## License
-[MIT](LICENSE)
+Released under the [MIT License](LICENSE).
