@@ -1,0 +1,14 @@
+interface,action,protocol,source,destination,port,description
+LAN,pass,udp,LAN,any,53,Allow DNS
+LAN,pass,tcp/udp,LAN,any,80,Allow HTTP
+LAN,pass,tcp/udp,LAN,any,443,Allow HTTPS
+LAN,block,any,LAN,LAN2,any,Block LAN2
+LAN,pass,icmp,LAN,any,any,Allow ICMP
+LAN2,pass,udp,LAN2,any,53,Allow DNS
+LAN2,pass,tcp/udp,LAN2,any,80,Allow HTTP
+LAN2,pass,tcp/udp,LAN2,any,443,Allow HTTPS
+LAN2,pass,tcp,LAN2,any,21,Allow FTP
+LAN2,pass,tcp,LAN2,DMZ,22,Allow SSH to DMZ
+LAN2,block,any,LAN2,LAN,any,Block LAN
+LAN2,pass,icmp,LAN2,any,any,Allow ICMP
+DMZ,pass,any,any,any,any,Allow Internet

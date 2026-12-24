@@ -1,0 +1,3 @@
+# Server A  ->  /home/backup/.ssh/authorized_keys (one line)
+# Read-only rsync of /data, only from the admin client. Replace <REDACTED> with the client's public key.
+from="192.168.3.6",restrict,command="/usr/bin/rrsync -ro /data" ssh-ed25519 <REDACTED> backup@client

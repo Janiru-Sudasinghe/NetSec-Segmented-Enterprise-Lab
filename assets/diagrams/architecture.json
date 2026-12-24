@@ -1,0 +1,6 @@
+{"zones":[
+ {"name":"LAN2 Clients","nodes":["Admin Client"]},
+ {"name":"Perimeter","nodes":["WAN","pfSense"]},
+ {"name":"LAN Servers","nodes":["Nginx LB","Server A","Server B","Server C"]},
+ {"name":"DMZ","nodes":["DMZ Host"]}],
+ "links":[["Admin Client","pfSense"],["pfSense","WAN"],["pfSense","Nginx LB"],["Nginx LB","Server A"],["Nginx LB","Server B"],["Nginx LB","Server C"],["pfSense","DMZ Host"]]}

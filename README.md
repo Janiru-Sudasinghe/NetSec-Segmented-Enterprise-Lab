@@ -1,255 +1,228 @@
-# Secure Enterprise Network Architecture & Automation
+# Segmented Enterprise Network Lab
 
-![System Administration](https://img.shields.io/badge/System-Administration-007EC6?)
-![Platform](https://img.shields.io/badge/Platform-pfSense_%7C_CentOS_Stream_9-success?logo=linux)
-![Infrastructure](https://img.shields.io/badge/Infrastructure-VMware_Workstation-red?logo=vmware)
-![Focus](https://img.shields.io/badge/Focus-Network_Security_%26_Traffic_Analysis-orange?)
-![Status](https://img.shields.io/badge/Status-Completed-brightgreen?)
+> A virtual enterprise network with pfSense zone segmentation, web filtering, bandwidth limits, weighted Nginx load balancing and automated rsync backups.
 
-## 📌 Project Overview
-This project demonstrates the design and implementation of a secure, segmented enterprise network infrastructure using **pfSense** and **CentOS/Enterprise Linux**. The primary focus was to simulate a real-world environment requiring strict traffic filtering, proxy management, high-availability web services, and automated disaster recovery.
+![Status](https://img.shields.io/badge/status-lab%20built-brightgreen) ![License](https://img.shields.io/badge/license-MIT-blue) ![pfSense](https://img.shields.io/badge/pfSense-2.8.1-212121) ![CentOS](https://img.shields.io/badge/CentOS%20Stream-9-262577)
 
-**Key Competencies Demonstrated:**
-* **Network Security:** Deep packet inspection, firewall rule creation, and DMZ segmentation.
-* **Traffic Control:** Transparent proxying (Squid), content filtering (SquidGuard), and bandwidth shaping.
-* **High Availability:** Weighted Round-Robin Load Balancing using Nginx.
-* **Automation:** Bash scripting for incremental backups with rotation logic.
+![Animated project flow](assets/diagrams/flow.svg)
 
----
+## Table of Contents
+- [Overview](#overview)
+- [Objectives](#objectives)
+- [Architecture](#architecture)
+- [Workflow](#workflow)
+- [Tech Stack](#tech-stack)
+- [Repository Structure](#repository-structure)
+- [Prerequisites](#prerequisites)
+- [Setup Guide](#setup-guide)
+- [Configuration](#configuration)
+- [Usage](#usage)
+- [Detections and MITRE ATT&CK Mapping](#detections-and-mitre-attck-mapping)
+- [Testing and Results](#testing-and-results)
+- [Screenshots and Demo](#screenshots-and-demo)
+- [Troubleshooting](#troubleshooting)
+- [Security and Ethics](#security-and-ethics)
+- [Lessons Learned](#lessons-learned)
+- [Roadmap](#roadmap)
+- [References](#references)
+- [Author](#author)
+- [License](#license)
 
-## 🏗️ System Architecture
+## Overview
+This is my individual project: a small enterprise network built in VMware Workstation, with separate server, client and DMZ zones behind one pfSense firewall. I built the lab in January 2026.
 
-The architecture consists of **7 Virtual Machines** operating across **4 distinct network zones** (WAN, LAN, LAN2, DMZ) to simulate a segmented, secure enterprise infrastructure.
+A later review found gaps in the first build, mainly firewall rule order and an open DMZ. This repository therefore keeps two things apart:
 
-| Node Role | OS | IP Address | Service Function |
-| :--- | :--- | :--- | :--- |
-| **Perimeter Firewall** | pfSense (FreeBSD) | `10.0.0.254` (LAN)<br>`192.168.3.254` (LAN2)<br>`172.16.0.1` (DMZ) | NAT Gateway, DPI Firewall, Squid Proxy, Traffic Shaping, VLAN Routing |
-| **Load Balancer** | CentOS Stream 9 | `10.0.0.10` | Nginx Reverse Proxy, Weighted Round-Robin Distribution |
-| **Web Server A** | CentOS Stream 9 | `10.0.0.6` | Apache HTTPD, High-Capacity Backend (Weight: 5) |
-| **Web Server B** | CentOS Stream 9 | `10.0.0.8` | Apache HTTPD, Med-Capacity Backend (Weight: 3) |
-| **Web Server C** | CentOS Stream 9 | `10.0.0.9` | Apache HTTPD, Low-Capacity Backend (Weight: 2) |
-| **Admin Client** | CentOS Stream 9 | `192.168.3.6` | Traffic Generation, Automated Rsync Backups, Cron Scheduling |
-| **DMZ Host** | CentOS Stream 9 | `172.16.0.100` | Isolated Testing, SSH Target |
+| Label | Meaning |
+|---|---|
+| **As built** | Ran in the VM lab; shown in the screenshots |
+| **Hardened** | Corrected configuration in `configs/` and `scripts/`; partly tested in a sandbox, not yet applied to the lab |
 
----
+## Objectives
+- Separate servers, clients and the DMZ, allowing only required traffic.
+- Filter and report client web traffic, and limit client bandwidth to 160 Kbit/s.
+- Share web requests across three servers in a 50/30/20 ratio.
+- Back up Server A daily and keep seven days of restore points.
 
-## 🗺️ Network Topology
+## Architecture
+![Animated 3D architecture diagram](assets/diagrams/architecture.svg)
 
-The following diagram illustrates the logical traffic flow and segmentation enforced by the pfSense firewall.
+| Component | Role | Zone and address | Software |
+|---|---|---|---|
+| pfSense | Firewall, NAT, proxy, limiter | LAN 10.0.0.254, LAN2 192.168.3.254, DMZ 172.16.0.1, WAN by DHCP | pfSense CE 2.8.1 |
+| Load balancer | Reverse proxy | LAN 10.0.0.10 | CentOS Stream 9, Nginx |
+| Server A | Web backend (weight 5), backup source | LAN 10.0.0.6 | CentOS Stream 9, Apache |
+| Server B | Web backend (weight 3) | LAN 10.0.0.8 | CentOS Stream 9, Apache |
+| Server C | Web backend (weight 2) | LAN 10.0.0.9 | CentOS Stream 9, Apache |
+| Admin client | Testing and backups | LAN2 192.168.3.6 | CentOS Stream 9 |
+| DMZ host | Isolated SSH target | DMZ 172.16.0.100 | CentOS Stream 9 |
 
-<p align="center">
-  <br>
-  <img src="./docs/diagram.jpeg" width="600" alt="Network Topology Diagram">
-</p>
+## Workflow
+![Animated 3D workflow diagram](assets/diagrams/workflow.svg)
 
----
+1. A client on LAN2 requests the web application.
+2. pfSense applies the rules of the client's zone.
+3. Nginx picks a backend by weight.
+4. The chosen Apache server returns the page.
+5. Cron starts the backup at 16:30.
+6. rsync copies Server A's `/data` over SSH. The hardened script hard-links unchanged files.
+7. Snapshots older than seven days are removed.
 
-## 🛡️ 1. Firewall & Perimeter Security (pfSense)
+## Tech Stack
+| Tool | Version | Purpose |
+|---|---|---|
+| VMware Workstation | Not recorded | Virtual machines and host-only networks |
+| pfSense CE | 2.8.1 | Firewall and routing |
+| Squid package (Squid) | 0.5.3 (6.12) | HTTP proxy |
+| SquidGuard package | 1.16.23 | URL filtering |
+| LightSquid package | 3.0.7_5 | Proxy reports |
+| CentOS Stream | 9 | Server and client OS |
+| Nginx, Apache httpd | Distribution packages | Load balancing and web serving |
+| Bash, rsync, cron, OpenSSH | Distribution packages | Backup automation |
 
-The security core of this infrastructure is built on **pfSense Community Edition**, operating as a stateful firewall and unified threat management (UTM) gateway. The system was architected to enforce strict network segmentation, application-layer filtering, and granular access control across four isolated zones.
+## Repository Structure
+```text
+.
+├── README.md            this page
+├── LICENSE              MIT
+├── SECURITY.md          how to report a problem
+├── CHANGELOG.md         what changed and why
+├── assets/              diagrams, screenshots, demo note
+├── configs/             pfSense, Nginx, Apache, SSH, backup
+├── detections/          not applicable, with reason
+├── scripts/             server setup and backup
+├── docs/                setup, workflow, troubleshooting
+└── tests/               policy and local tests with results
+```
 
-## 1.1 Virtual Network Architecture (Layer 2 Segmentation)
-To simulate a physical enterprise environment within VMware Workstation, four distinct **Host-Only** networks (VMnets) were created. This ensures complete isolation between zones, forcing all inter-VLAN traffic to pass through the pfSense firewall for inspection.
+## Prerequisites
+- A host able to run seven VMs, with VMware Workstation.
+- pfSense CE and CentOS Stream 9 installation images.
+- Basic knowledge of IP subnetting, Linux administration and SSH.
 
-* **Custom VMnets:** Created specific virtual switches (VMnet11, VMnet12, VMnet13) with local DHCP disabled to prevent rogue addressing.
-* **Adapter Binding:** The pfSense VM was configured with 5 network adapters to bridge these virtual switches.
+## Setup Guide
+1. Create three host-only networks without VMware DHCP, plus NAT for WAN.
+2. Install pfSense with four adapters and set the interface addresses above.
+3. Apply [pfSense settings](configs/pfsense/settings.md) and the hardened rules.
+4. Run `scripts/setup_webserver.sh a` (then `b`, `c`) on the web servers.
+5. Run `scripts/setup_loadbalancer.sh` on the load balancer.
+6. Set up the restricted backup account and cron job.
 
-* **Verification:**
-   * **Evidence 1:** [📸 Virtual Network Editor Configuration](docs/1.png)
-   * **Evidence 2:** [📸 VM Hardware Settings](docs/2.png)
+Commands and a check for each stage are in [docs/setup.md](docs/setup.md).
 
-## 1.2 Interface Configuration & Addressing
-The firewall interfaces were assigned static IPv4 addresses to act as the default gateway for each subnet. The WAN interface utilizes NAT to provide upstream internet access to internal clients.
+## Configuration
+| File in `configs/` | Controls | Key settings |
+|---|---|---|
+| [pfsense/rules-hardened.csv](configs/pfsense/rules-hardened.csv) | Zone policy | Specific allows, then private-network blocks, then internet |
+| [pfsense/rules-as-built.csv](configs/pfsense/rules-as-built.csv) | Original policy | Kept for comparison |
+| [pfsense/settings.md](configs/pfsense/settings.md) | Proxy, filter, limiters | 160 Kbit/s each direction |
+| [nginx/nginx.conf](configs/nginx/nginx.conf) | Load balancer | Weights 5/3/2, failover, rate limit |
+| [apache/](configs/apache/) | Web servers | Test pages, reduced information disclosure |
+| [ssh/](configs/ssh/) | SSH access | Keys only, read-only backup key |
+| [backup/](configs/backup/) | Scheduling | 16:30 daily, weekly log rotation |
 
-| Interface | Physical Port | Zone Name | Subnet | Role |
-| :--- | :--- | :--- | :--- | :--- |
-| **WAN** | `le0` | `WAN` | DHCP | Upstream Internet / NAT |
-| **LAN** | `le1` | `LAN` | `10.0.0.0/24` | **Server Farm:** High-security zone for web servers. |
-| **OPT1** | `le2` | `LAN2` | `192.168.3.0/24` | **Client Zone:** Restricted network for end-users. |
-| **OPT2** | `le3` | `DMZ` | `172.16.0.0/24` | **Perimeter:** Isolated zone for exposed services. |
-
-* **Verification:**
-   * **Evidence 1:** [📸 pfSense Console Interface Assignment](docs/3.png)
-   * **Evidence 2:** [📸 pfSense Dashboard Status](docs/4.png)
-
-## 1.3 Stateful Firewall Rules (ACLs)
-A **Zero Trust** policy was applied, creating specific "Allow" rules only for necessary business traffic. All other traffic is implicitly denied.
-
-#### **A. LAN Zone (Server Farm)**
-The Server Farm is protected from unauthorized access.
-* **Egress:** Allowed outbound HTTP/HTTPS to the internet (for package updates).
-* **Ingress Protection:** A specific block rule was implemented to deny traffic originating from the `LAN2` client subnet, preventing lateral movement attacks from compromised workstations.
-* **Verification:**
-   * **Evidence 1:** [📸 LAN Firewall Rules](docs/5.png)
-
-#### **B. LAN2 Zone (Client Access)**
-The Client network is highly restricted to prevent data exfiltration and limit attack surface.
-* **Web Traffic:** HTTP (80), HTTPS (443), and FTP (21) are permitted to the WAN.
-* **Administration:** SSH (Port 22) is strictly permitted *only* to the **DMZ** subnet for management tasks.
-* **Isolation:** A strict rule blocks all traffic destined for the `LAN` subnet (Server Farm).
-* **Verification:**
-   * **Evidence 1:** [📸 LAN2 Firewall Rules](docs/6.png)
-
-#### **C. DMZ Zone (Perimeter)**
-The DMZ is designed as a semi-trusted buffer zone.
-* **Outbound:** Unrestricted outbound access is permitted to simulate a public-facing network segment.
-* **Inbound:** Accepts administrative SSH connections originating from the trusted `LAN2` network.
-* **Verification:**
-   * **Evidence 1:** [📸 DMZ Firewall Rules](docs/7.png)
-
-## 1.4 Proxy & Content Filtering (Layer 7 Security)
-To enforce Acceptable Use Policies (AUP) and monitor user behavior, a transparent proxy stack was deployed.
-
-**Installed Packages:**
-* **Squid:** Caching proxy server.
-* **SquidGuard:** URL redirector and content filter.
-* **LightSquid:** Log analyzer and reporting tool.
-* **Verification:**
-   * **Evidence 1:** [📸 Package Manager](docs/8.png)
-
-## 1.5 **Web Filtering Configuration (SquidGuard)**
-The proxy was configured to intercept HTTP traffic transparently. **SquidGuard** was utilized to define Access Control Lists (ACLs).
-* **Policy:** `BadSites` category set to **Deny**.
-* **Default Access:** Allowed.
-* **Outcome:** Users attempting to access forbidden categories are blocked immediately.
-* **Verification:**
-   * **Evidence 1:** [📸 SquidGuard Common ACL Settings](docs/10.png)
-
-## 1.6 **Traffic Analysis & Reporting (LightSquid)**
-**LightSquid** was configured to parse Squid access logs and generate detailed daily reports. This provides visibility into:
-* Top visited websites.
-* Bandwidth usage per user/IP.
-* Blocked access attempts.
-* **Verification:**
-   * **Evidence 1:** [📸 LightSquid User Access Report](docs/9.png)
-
-## 1.7 Traffic Shaping (Bandwidth Management)
-To prevent network congestion, Quality of Service (QoS) policies were implemented using pfSense **Limiters**.
-
-* **Objective:** Restrict bandwidth usage for the `LAN2` Client network.
-* **Configuration:**
-    * **Download Limiter:** Capped at **160 Kbit/s**.
-    * **Upload Limiter:** Capped at **160 Kbit/s**.
-* **Implementation:** These limiters were attached to the LAN2 firewall pass rules via the `In/Out Pipe` advanced settings.
-* **Verification:** Validated using `wget` to confirm download speeds stabilized at ~20KB/s (approx. 160Kbps).
-   * **Evidence 1:** [📸 Traffic Shaper (Limiter) Configuration](docs/11.png)**
-
----
-
-## ⚖️ 2. High Availability Load Balancing (Nginx)
-
-To ensure service reliability and optimized resource utilization, a **Layer 7 Load Balancer** was deployed using **Nginx**. This component sits in the trusted LAN zone, acting as the single entry point for all internal web traffic, abstracting the complexity of the backend server farm from the client.
-
-## 2.1 Backend Server Provisioning (Apache HTTPD)
-Three distinct backend servers (Server A, Server B, Server C) were provisioned with **Apache Web Server**. To simulate a heterogeneous environment with varying hardware capabilities, custom index pages were deployed to visually identify which node processed the request during testing.
-
-* **Server A:** High Capacity Node
-* **Server B:** Medium Capacity Node
-* **Server C:** Low Capacity Node
-* **Verification:**
-   * **Evidence 1:** [📸 Backend Server Status Verification](docs/12.png)
-
-## 2.2 Weighted Round-Robin Algorithm
-The Nginx load balancer was configured with a **Weighted Round-Robin** strategy. This algorithm was chosen to distribute traffic proportionally based on the compute capacity of each backend node, rather than a simple equal-distribution model.
-
-**Configuration Logic (`nginx.conf`):**
-An `upstream` block was defined with specific integer weights corresponding to the target traffic distribution ratios:
-
-* **Server A (`10.0.0.6`):** **Weight = 5** (Handles ~50% of traffic)
-* **Server B (`10.0.0.8`):** **Weight = 3** (Handles ~30% of traffic)
-* **Server C (`10.0.0.9`):** **Weight = 2** (Handles ~20% of traffic)
-
-The reverse proxy listens on Port 80, and forwards requests via `proxy_pass http://backend_servers;`.
-* **Verification:**
-   * **Evidence 1:** [📸 Nginx Upstream Configuration](docs/13.png)
-
-
-## 2.3 Traffic Distribution Verification
-To validate the load balancing logic, a stress test was executed from the **Client Machine** (LAN2 Zone). A bash loop was used to generate **10 sequential HTTP requests** to the Load Balancer's Virtual IP (`10.0.0.10`).
-
-**Test Command:**
+## Usage
 ```bash
-for i in {1..10}; do curl [http://10.0.0.10](http://10.0.0.10); echo; done
+# From the admin client: ten requests through the load balancer
+for i in {1..10}; do curl -s http://10.0.0.10; done
+
+# On the admin client: run a backup now and list restore points
+sudo /usr/local/sbin/backup.sh
+sudo ls -l /var/backups/enterprise-lab
 ```
 
-* **Verification:**
-   * **Evidence 1:** [📸 Round-Robin Response Test](docs/14.png)
----
+## Detections and MITRE ATT&CK Mapping
+Not applicable: this is a preventive network design, and no detection rules were written or tested. The table maps controls to ATT&CK mitigations as a design reference.
 
-## 🔄 3. Automated Backup & Disaster Recovery (Bash & Cron)
+| Control | Mitigation ID | Tested result |
+|---|---|---|
+| Zone separation | M1030 Network Segmentation | Policy simulation |
+| Firewall allow and block rules | M1037 Filter Network Traffic | Policy simulation |
+| SquidGuard category blocking | M1021 Restrict Web-Based Content | Configured; no block test recorded |
+| Snapshot backups | M1053 Data Backup | Lab copy; sandbox snapshot test |
 
-To ensure business continuity and data resilience, a custom **Bash automation suite** was developed. This system performs daily, incremental backups of critical data from the `LAN` Server Farm (Server A) to a secure archive on the `LAN2` Admin Client, utilizing **SSH keys** for secure, passwordless authentication.
+## Testing and Results
+**As built, in the VM lab**
 
-### 3.1 Backup Logic & Scripting
-A robust shell script (`backup_script.sh`) was engineered to handle the backup lifecycle. The script implements a "Rotation-First" strategy to preserve historical data versions before synchronizing new changes.
+| Test | Expected | Actual | Evidence |
+|---|---|---|---|
+| Ten requests to 10.0.0.10 | A 5, B 3, C 2 | A 5, B 3, C 2 | [screenshot](assets/screenshots/14-weighted-round-robin.png) |
+| Download with limiter | No more than about 20 KB/s | 8.28 KB/s at the moment captured | [screenshot](assets/screenshots/11-limiter-wget.png) |
+| Backup and rotation | Current copy plus dated copies | Three files copied, two dated folders | [screenshot](assets/screenshots/16-backup-directories.png) |
+| Proxy reporting | Daily report | Report for two users | [screenshot](assets/screenshots/09-lightsquid-report.png) |
 
-**Key Script Functions:**
-1.  **Version Control (Rotation):** Before starting a new backup, the script detects if a `backup` directory already exists. It renames this existing folder with a precise timestamp (e.g., `backup_2026-01-07_21-36-42`), effectively creating a restore point.
-2.  **Incremental Synchronization:** Uses `rsync` with the `-avz` flags (Archive mode, Verbose, Compression) to securely transfer data from `Server A:/data/` to the local machine.
-3.  **Retention Policy:** A `find` command automatically scans for backup directories older than **7 days** and purges them to optimize storage usage.
-4.  **Error Handling:** Includes exit codes (`$?`) to verify the success of the transfer and log the outcome.
-* **Verification:**
-   * **Evidence 1:** [📸 Backup Script Source Code](docs/15.png)
+**Hardened, outside the lab**
 
+| Test | Expected | Actual | Evidence |
+|---|---|---|---|
+| Rule simulation, as-built rules | Shows the gaps | 5 of 12 checks pass | [results](tests/policy-results.txt) |
+| Rule simulation, hardened rules | All pass | 12 of 12 pass | [results](tests/policy-results.txt) |
+| Nginx weighting, local backends | 5/3/2 | 5/3/2 | [results](tests/local-results.txt) |
+| Nginx with backend A stopped | B and C answer | B 7, C 3 | [results](tests/local-results.txt) |
+| Snapshots, retention, failed source | Old data kept, failure reported | As expected | [results](tests/local-results.txt) |
 
-### 3.2 Job Scheduling (Cron)
-To eliminate manual intervention, the backup process was automated using the **Cron** daemon. The job is scheduled to execute daily during off-peak hours to minimize network impact.
+The rule simulation checks ordering logic only. It does not model NAT, proxy or connection state.
 
-**Schedule Configuration:**
-* **Time:** `16:30` (4:30 PM) daily.
-* **Command:** `/root/backup_script.sh`
-* **Logging:** `Standard Output` and `Standard Error` are redirected to `/var/log/backup.log` for audit trails (`>> /var/log/backup.log 2>&1`).
-* **Verification:**
-   * **Evidence 1:** [📸 Crontab Schedule](docs/16.png)
+## Screenshots and Demo
+The pfSense hostname and device ID are masked.
 
+**VMware host-only networks**
 
-### 3.3 Execution Verification
-The disaster recovery workflow was validated by manually triggering the script and inspecting the filesystem structure.
+![VMware virtual network editor](assets/screenshots/01-vmware-networks.png)
 
-**Validation Results:**
-* **Successful Transfer:** Critical files (`file1.txt`, `file2.txt`, `important.doc`) were successfully replicated from Server A.
-* **Directory Rotation:** The filesystem shows distinct directories for the current backup (`backup`) and the previous archive (`backup_2026-01-07...`), confirming the rotation logic is active.
-* **Verification:**
-   * **Evidence 1:** [📸 Backup Verification & Directory Structure](docs/17.png)
+**pfSense interface assignment**
 
----
+![pfSense console showing four interfaces](assets/screenshots/03-pfsense-interfaces.png)
 
-## 📂 Configuration & Codebase Navigation
+**LAN2 rules as built (the block rule sits below the web allows)**
 
-This repository is organized by service role. Click the file names below to view the sanitized configuration code used in this project.
+![LAN2 firewall rules](assets/screenshots/06-rules-lan2-as-built.png)
 
-### 1. Infrastructure Services (Load Balancing & Backup)
+**Weighted round-robin result**
 
-| Component | File Name | Description |
-| :--- | :--- | :--- |
-| **Load Balancer** | [**nginx.conf**](configs/nginx.conf) | Nginx configuration defining the `upstream` block and Weighted Round-Robin logic (50/30/20 split). |
-| **Automation** | [**automated_backup.sh**](scripts/automated_backup.sh) | Bash script executing incremental `rsync` transfers with directory rotation and 7-day retention policy. |
+The page text in this run says "High Capacity - 50%" on every server. That was a labelling mistake, fixed in `configs/apache/`.
 
----
+![Ten requests answered by servers A, B and C](assets/screenshots/14-weighted-round-robin.png)
 
-## 📂 Repository Structure
+**Backup restore points**
 
-```
-Secure-Enterprise-Network-Architecture/
-│
-├── README.md                  # The main documentation file (Copy content below)
-│
-├── scripts/                   # Folder for your automation scripts
-│   └── automated_backup.sh    
-│
-├── configs/                   # Folder for configuration files
-│   └── nginx.conf  
-│
-├── docs/                      # Folder for all your evidence screenshots
-│   ├── 01_vmware_network.png
-│   ├── 02_pfsense_interfaces.png
-│   ├── 03_firewall_rules_lan2.png
-│   ├── 04_squid_proxy_report.png
-│   ├── 05_bandwidth_limiter.png
-│   ├── 06_nginx_wrr_test.png
-│   └── ...
-│  
-│
-└── diagrams/                  # Folder for topology diagrams
-    └── network_topology.png   
-```
+![Backup directories on the admin client](assets/screenshots/16-backup-directories.png)
+
+All other evidence is in [assets/screenshots](assets/screenshots/).
+
+## Troubleshooting
+| Symptom | Cause | Fix |
+|---|---|---|
+| Nginx returns 502 | SELinux blocks outbound connections | `setsebool -P httpd_can_network_connect 1` |
+| Client cannot back up | No SSH allow rule to Server A | Add the ADMIN to SERVER_A rule above the blocks |
+
+More in [docs/troubleshooting.md](docs/troubleshooting.md).
+
+## Security and Ethics
+This is an isolated lab for learning, on systems I control. Screenshots are masked, and no keys, passwords or `config.xml` are stored here. Do not expose this design to the internet without TLS, patching and a fresh review.
+
+## Lessons Learned
+- **Rule order decides the policy.** pfSense stops at the first match, so a block below a broad allow does not protect that traffic.
+- **"Any" includes private networks.** An internet rule needs private destinations blocked above it.
+- **A successful test is not a secure result.** The load balancing worked while the client could also reach the zone it was meant to be blocked from.
+- **Limits:** one firewall and one load balancer are single points of failure; traffic is plain HTTP; HTTPS is not filtered; the backup covers Server A only.
+
+## Roadmap
+- [ ] Apply the hardened rules in the lab and capture new evidence
+- [ ] Apply the server, SSH and backup configurations and test a restore
+- [ ] Record a SquidGuard block test and a longer limiter measurement
+- [ ] Add TLS on the load balancer
+- [ ] Add a second load balancer with a shared virtual IP
+- [ ] Forward firewall and server logs to a SIEM
+
+## References
+- [pfSense documentation](https://docs.netgate.com/pfsense/en/latest/)
+- [Nginx upstream module](https://nginx.org/en/docs/http/ngx_http_upstream_module.html)
+- [rsync manual](https://download.samba.org/pub/rsync/rsync.1)
+- [MITRE ATT&CK mitigations](https://attack.mitre.org/mitigations/enterprise/)
+
+## Author
+Janiru Sudasinghe · [GitHub](https://github.com/Janiru-Sudasinghe)
+
+## License
+[MIT](LICENSE)

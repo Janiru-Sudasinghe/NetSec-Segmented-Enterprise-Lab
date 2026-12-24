@@ -1,0 +1,1 @@
+{"steps":[{"name":"Client request"},{"name":"Firewall rules"},{"name":"Nginx balancing"},{"name":"Apache response"},{"name":"16:30 cron job"},{"name":"rsync snapshot"},{"name":"7-day retention"}]}

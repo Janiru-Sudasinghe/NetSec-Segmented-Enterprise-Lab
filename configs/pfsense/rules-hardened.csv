@@ -1,0 +1,21 @@
+interface,action,protocol,source,destination,port,description
+LAN,pass,udp,LAN,FW_LAN,53,DNS to firewall
+LAN,block,any,LAN,FIREWALL,any,No firewall management from servers
+LAN,block,any,LAN,PRIVATE,any,No access to other private zones
+LAN,pass,tcp,LAN,any,80,Updates over HTTP
+LAN,pass,tcp,LAN,any,443,Updates over HTTPS
+LAN2,pass,udp,LAN2,FW_LAN2,53,DNS to firewall
+LAN2,pass,tcp,ADMIN,FW_LAN2,443,Admin GUI from admin client only
+LAN2,pass,tcp,ADMIN,FW_LAN2,7445,LightSquid from admin client only
+LAN2,pass,tcp,ADMIN,SERVER_A,22,Backup over SSH
+LAN2,pass,tcp,ADMIN,DMZ,22,Manage DMZ host
+LAN2,pass,tcp,LAN2,LB,80,Web application through load balancer
+LAN2,block,any,LAN2,FIREWALL,any,No other firewall access
+LAN2,block,any,LAN2,PRIVATE,any,No other private access
+LAN2,pass,tcp,LAN2,any,80,Internet HTTP
+LAN2,pass,tcp,LAN2,any,443,Internet HTTPS
+DMZ,pass,udp,DMZ,FW_DMZ,53,DNS to firewall
+DMZ,block,any,DMZ,FIREWALL,any,No firewall management from DMZ
+DMZ,block,any,DMZ,PRIVATE,any,No pivot into internal zones
+DMZ,pass,tcp,DMZ,any,80,Updates over HTTP
+DMZ,pass,tcp,DMZ,any,443,Updates over HTTPS

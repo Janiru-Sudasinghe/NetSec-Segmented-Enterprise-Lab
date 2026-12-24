@@ -1,0 +1,9 @@
+*.bak
+*.log
+*.pem
+*.key
+id_*
+config*.xml
+*.vmdk
+*.iso
+__pycache__/

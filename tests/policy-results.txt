@@ -1,0 +1,30 @@
+== rules-as-built.csv
+PASS  Client to load balancer HTTP: wanted pass, got pass
+FAIL  Client direct to web server HTTP: wanted block, got pass
+FAIL  Admin backup SSH to Server A: wanted pass, got block
+PASS  Other client SSH to Server A: wanted block, got block
+PASS  Admin SSH to DMZ: wanted pass, got pass
+FAIL  Other client to firewall GUI: wanted block, got pass
+PASS  Client internet HTTPS: wanted pass, got pass
+FAIL  Client internet FTP: wanted block, got pass
+FAIL  DMZ to web server: wanted block, got pass
+FAIL  DMZ SSH to client: wanted block, got pass
+PASS  DMZ internet HTTPS: wanted pass, got pass
+FAIL  Server to client zone HTTPS: wanted block, got pass
+5/12
+
+== rules-hardened.csv
+PASS  Client to load balancer HTTP: wanted pass, got pass
+PASS  Client direct to web server HTTP: wanted block, got block
+PASS  Admin backup SSH to Server A: wanted pass, got pass
+PASS  Other client SSH to Server A: wanted block, got block
+PASS  Admin SSH to DMZ: wanted pass, got pass
+PASS  Other client to firewall GUI: wanted block, got block
+PASS  Client internet HTTPS: wanted pass, got pass
+PASS  Client internet FTP: wanted block, got block
+PASS  DMZ to web server: wanted block, got block
+PASS  DMZ SSH to client: wanted block, got block
+PASS  DMZ internet HTTPS: wanted pass, got pass
+PASS  Server to client zone HTTPS: wanted block, got block
+12/12
+

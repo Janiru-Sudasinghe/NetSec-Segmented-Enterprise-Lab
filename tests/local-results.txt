@@ -1,0 +1,8 @@
+nginx: configuration file /tmp/tmp.MmVzuJMQdu/n.conf test is successful
+weighting, 10 requests: 5 A 3 B 2 C
+server A stopped, 10 requests: 7 B 3 C
+snapshots after retention: 2
+unchanged file is hard-linked: yes
+old version kept: two, new: changed
+failed source: non-zero exit, snapshots still 2
+shellcheck: no findings
